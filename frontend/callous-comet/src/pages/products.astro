@@ -1,0 +1,118 @@
+---
+import Layout from '../layouts/Layout.astro';
+
+const API_URL = 'http://localhost:8000';
+
+let products = [];
+let categories = [];
+let error = null;
+
+try {
+  const [productsRes, categoriesRes] = await Promise.all([
+    fetch(`${API_URL}/products`),
+    fetch(`${API_URL}/products/categories`)
+  ]);
+  
+  if (productsRes.ok && categoriesRes.ok) {
+    products = await productsRes.json();
+    categories = await categoriesRes.json();
+  } else {
+    error = 'No se pudieron cargar los productos';
+  }
+} catch (e) {
+  error = 'Error de conexión con el servidor';
+}
+---
+
+<Layout title="Productos">
+  <div class="max-w-7xl mx-auto">
+    <div class="mb-8">
+      <h1 class="text-4xl font-bold text-gray-900 dark:text-white mb-2">Catálogo de Productos</h1>
+      <p class="text-gray-600 dark:text-gray-400">Explora nuestro catálogo completo</p>
+    </div>
+
+    {error ? (
+      <div class="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-6 text-center">
+        <p class="text-red-600 dark:text-red-400 font-semibold">{error}</p>
+        <p class="text-sm text-red-500 dark:text-red-500 mt-2">Asegúrate de que los microservicios estén corriendo</p>
+      </div>
+    ) : (
+      <>
+        <!-- Filtros -->
+        <div class="mb-8 flex flex-wrap gap-2">
+          <button class="category-filter px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition" data-category="all">
+            Todos ({products.length})
+          </button>
+          {categories.map((cat) => (
+            <button class="category-filter px-4 py-2 rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-300 dark:hover:bg-gray-600 transition" data-category={cat}>
+              {cat}
+            </button>
+          ))}
+        </div>
+
+        <!-- Grid de Productos -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="products-grid">
+          {products.map((product) => (
+            <div class="product-card bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 overflow-hidden hover:shadow-xl transition" data-category={product.category}>
+              <div class="bg-gradient-to-br from-indigo-500 to-purple-600 h-40 flex items-center justify-center text-6xl">
+                📦
+              </div>
+              <div class="p-6">
+                <div class="flex items-start justify-between mb-2">
+                  <h3 class="text-xl font-bold text-gray-900 dark:text-white">{product.name}</h3>
+                  <span class="text-sm bg-indigo-100 dark:bg-indigo-900/30 text-indigo-800 dark:text-indigo-300 px-2 py-1 rounded">
+                    {product.category}
+                  </span>
+                </div>
+                <p class="text-gray-600 dark:text-gray-400 text-sm mb-4 line-clamp-2">{product.description}</p>
+                <div class="flex items-center justify-between">
+                  <span class="text-2xl font-bold text-indigo-600 dark:text-indigo-400">
+                    ${Number(product.price || 0).toFixed(2)}
+                  </span>
+                  <span class="text-yellow-500 text-sm">⭐ ID: {product.id}</span>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {products.length === 0 && (
+          <div class="text-center py-12">
+            <p class="text-gray-500 dark:text-gray-400 text-lg">No hay productos disponibles</p>
+            <p class="text-sm text-gray-400 dark:text-gray-500 mt-2">Agrega productos usando la API</p>
+          </div>
+        )}
+      </>
+    )}
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const filterButtons = document.querySelectorAll('.category-filter');
+      const productCards = document.querySelectorAll('.product-card');
+
+      filterButtons.forEach(button => {
+        button.addEventListener('click', () => {
+          const category = button.getAttribute('data-category');
+          
+          // Actualizar estilos de botones
+          filterButtons.forEach(btn => {
+            btn.classList.remove('bg-indigo-600', 'text-white');
+            btn.classList.add('bg-gray-200', 'dark:bg-gray-700', 'text-gray-800', 'dark:text-gray-200');
+          });
+          button.classList.add('bg-indigo-600', 'text-white');
+          button.classList.remove('bg-gray-200', 'dark:bg-gray-700', 'text-gray-800', 'dark:text-gray-200');
+
+          // Filtrar productos
+          productCards.forEach(card => {
+            if (category === 'all' || card.getAttribute('data-category') === category) {
+              card.style.display = 'block';
+            } else {
+              card.style.display = 'none';
+            }
+          });
+        });
+      });
+    });
+  </script>
+</Layout>

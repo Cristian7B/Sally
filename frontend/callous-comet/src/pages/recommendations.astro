@@ -1,0 +1,191 @@
+---
+import Layout from '../layouts/Layout.astro';
+
+const API_URL = 'http://localhost:8000';
+
+let users = [];
+
+try {
+  const usersRes = await fetch(`${API_URL}/users`);
+  if (usersRes.ok) {
+    users = await usersRes.json();
+  }
+} catch (e) {
+  console.error('Error cargando usuarios:', e);
+}
+---
+
+<Layout title="Recomendaciones">
+  <div class="max-w-7xl mx-auto">
+    <div class="mb-8">
+      <h1 class="text-4xl font-bold text-gray-900 dark:text-white mb-2">✨ Recomendaciones Personalizadas</h1>
+      <p class="text-gray-600 dark:text-gray-400">Selecciona un usuario para ver sus recomendaciones</p>
+    </div>
+
+    <!-- Selector de Usuario -->
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 p-6 mb-8">
+      <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+        Selecciona un usuario:
+      </label>
+      <select 
+        id="user-selector"
+        class="w-full p-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+      >
+        <option value="">-- Selecciona un usuario --</option>
+        {users.map((user) => (
+          <option value={user.id}>
+            {user.name} ({user.email})
+          </option>
+        ))}
+      </select>
+    </div>
+
+    <!-- Contenedor de contenido dinámico -->
+    <div id="content-container"></div>
+  </div>
+
+  <script>
+    const API_URL = 'http://localhost:8000';
+    const RECO_URL = 'http://localhost:8001';
+
+    const selector = document.getElementById('user-selector') as HTMLSelectElement;
+    const container = document.getElementById('content-container')!;
+
+    selector?.addEventListener('change', async () => {
+      const userId = selector.value;
+      
+      if (!userId) {
+        container.innerHTML = `
+          <div class="text-center py-12 bg-gray-50 dark:bg-gray-800 rounded-xl">
+            <p class="text-gray-500 dark:text-gray-400 text-lg">Selecciona un usuario para ver sus recomendaciones</p>
+          </div>
+        `;
+        return;
+      }
+
+      // Loading state
+      container.innerHTML = `
+        <div class="text-center py-12">
+          <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
+          <p class="mt-4 text-gray-600 dark:text-gray-400">Cargando recomendaciones...</p>
+        </div>
+      `;
+
+      try {
+        const [userRes, recoRes] = await Promise.all([
+          fetch(`${API_URL}/users/${userId}`),
+          fetch(`${RECO_URL}/recommendations/${userId}?top_n=6`)
+        ]);
+
+        if (!userRes.ok || !recoRes.ok) {
+          throw new Error('Error al cargar datos');
+        }
+
+        const user = await userRes.json();
+        const recommendations = await recoRes.json();
+
+        // Renderizar usuario
+        let html = `
+          <div class="bg-gradient-to-r from-indigo-500 to-purple-600 rounded-xl shadow-lg p-6 mb-8 text-white">
+            <div class="flex items-center">
+              <div class="w-20 h-20 rounded-full bg-white/20 backdrop-blur flex items-center justify-center text-4xl font-bold">
+                ${user.name?.charAt(0).toUpperCase()}
+              </div>
+              <div class="ml-6">
+                <h2 class="text-3xl font-bold">${user.name}</h2>
+                <p class="text-indigo-100">${user.email}</p>
+              </div>
+            </div>
+          </div>
+        `;
+
+        if (recommendations.length === 0) {
+          html += `
+            <div class="text-center py-12 bg-gray-50 dark:bg-gray-800 rounded-xl">
+              <p class="text-gray-500 dark:text-gray-400 text-lg">No hay suficientes datos para generar recomendaciones</p>
+              <p class="text-sm text-gray-400 dark:text-gray-500 mt-2">El usuario necesita tener calificaciones previas</p>
+            </div>
+          `;
+        } else {
+          html += `
+            <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-6 mb-8">
+              <h3 class="text-lg font-semibold text-blue-900 dark:text-blue-200 mb-2">🧠 Cómo funciona</h3>
+              <p class="text-sm text-blue-700 dark:text-blue-300">
+                Utilizamos <strong>Collaborative Filtering</strong> con similitud de coseno para encontrar usuarios con gustos similares 
+                y predecir qué productos podrían interesarte basándose en sus calificaciones.
+              </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          `;
+
+          recommendations.forEach((reco: any, index: number) => {
+            const stars = Array.from({ length: 5 }, (_, i) => 
+              i < Math.round(reco.predicted_score) 
+                ? '<span class="text-yellow-400">⭐</span>' 
+                : '<span class="text-gray-300 dark:text-gray-600">⭐</span>'
+            ).join('');
+
+            html += `
+              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 overflow-hidden hover:shadow-xl transition">
+                <div class="bg-gradient-to-br from-pink-500 to-orange-500 h-40 flex items-center justify-center text-6xl relative">
+                  📦
+                  <div class="absolute top-4 right-4 bg-white/90 dark:bg-gray-900/90 backdrop-blur px-3 py-1 rounded-full">
+                    <span class="text-sm font-bold text-gray-900 dark:text-white">#${index + 1}</span>
+                  </div>
+                </div>
+                <div class="p-6">
+                  <h3 class="text-xl font-bold text-gray-900 dark:text-white mb-2">${reco.name}</h3>
+                  <p class="text-sm text-gray-600 dark:text-gray-400 mb-4 line-clamp-2">${reco.description || 'Sin descripción'}</p>
+                  
+                  <div class="flex items-center justify-between mb-4">
+                    <span class="text-2xl font-bold text-indigo-600 dark:text-indigo-400">
+                      $${Number(reco.price || 0).toFixed(2)}
+                    </span>
+                    <span class="text-sm bg-pink-100 dark:bg-pink-900/30 text-pink-800 dark:text-pink-300 px-2 py-1 rounded">
+                      ${reco.category}
+                    </span>
+                  </div>
+
+                  <div class="border-t border-gray-200 dark:border-gray-700 pt-4">
+                    <div class="flex items-center justify-between">
+                      <span class="text-sm text-gray-600 dark:text-gray-400">Score predicho:</span>
+                      <div class="flex items-center space-x-1">
+                        ${stars}
+                        <span class="text-sm font-bold text-gray-900 dark:text-white ml-2">
+                          ${reco.predicted_score.toFixed(2)}
+                        </span>
+                      </div>
+                    </div>
+                    <div class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                      Confianza: ${(reco.confidence * 100).toFixed(0)}%
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `;
+          });
+
+          html += '</div>';
+        }
+
+        container.innerHTML = html;
+
+      } catch (error) {
+        container.innerHTML = `
+          <div class="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-6 text-center">
+            <p class="text-red-600 dark:text-red-400 font-semibold">Error al cargar recomendaciones</p>
+            <p class="text-sm text-red-500 mt-2">Asegúrate de que los microservicios estén corriendo</p>
+          </div>
+        `;
+      }
+    });
+
+    // Mostrar mensaje inicial
+    container.innerHTML = `
+      <div class="text-center py-12 bg-gray-50 dark:bg-gray-800 rounded-xl">
+        <p class="text-gray-500 dark:text-gray-400 text-lg">Selecciona un usuario para ver sus recomendaciones</p>
+      </div>
+    `;
+  </script>
+</Layout>

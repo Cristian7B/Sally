@@ -1,0 +1,74 @@
+---
+import Layout from '../layouts/Layout.astro';
+
+const API_URL = 'http://localhost:8000';
+
+let users = [];
+let error = null;
+
+try {
+  const response = await fetch(`${API_URL}/users`);
+  if (response.ok) {
+    users = await response.json();
+  } else {
+    error = 'No se pudieron cargar los usuarios';
+  }
+} catch (e) {
+  error = 'Error de conexión con el servidor';
+}
+---
+
+<Layout title="Usuarios">
+  <div class="max-w-7xl mx-auto">
+    <div class="mb-8">
+      <h1 class="text-4xl font-bold text-gray-900 dark:text-white mb-2">Usuarios Registrados</h1>
+      <p class="text-gray-600 dark:text-gray-400">Lista de usuarios del sistema</p>
+    </div>
+
+    {error ? (
+      <div class="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-6 text-center">
+        <p class="text-red-600 dark:text-red-400 font-semibold">{error}</p>
+        <p class="text-sm text-red-500 dark:text-red-500 mt-2">Asegúrate de que los microservicios estén corriendo</p>
+      </div>
+    ) : (
+      <>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {users.map((user) => (
+            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 p-6 hover:shadow-xl transition">
+              <div class="flex items-center mb-4">
+                <div class="w-16 h-16 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-3xl text-white font-bold">
+                  {user.name?.charAt(0).toUpperCase()}
+                </div>
+                <div class="ml-4 flex-1">
+                  <h3 class="text-xl font-bold text-gray-900 dark:text-white">{user.name}</h3>
+                  <p class="text-sm text-gray-500 dark:text-gray-400">{user.email}</p>
+                </div>
+              </div>
+              
+              <div class="flex items-center justify-between text-sm mb-4">
+                <span class="text-gray-600 dark:text-gray-400">ID: {user.id}</span>
+                <span class="text-gray-500 dark:text-gray-500 text-xs">
+                  {new Date(user.created_at).toLocaleDateString('es-ES')}
+                </span>
+              </div>
+
+              <a 
+                href={`/recommendations?user=${user.id}`}
+                class="block w-full text-center bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-4 rounded-lg transition"
+              >
+                Ver Recomendaciones
+              </a>
+            </div>
+          ))}
+        </div>
+
+        {users.length === 0 && (
+          <div class="text-center py-12">
+            <p class="text-gray-500 dark:text-gray-400 text-lg">No hay usuarios registrados</p>
+            <p class="text-sm text-gray-400 dark:text-gray-500 mt-2">Agrega usuarios usando la API</p>
+          </div>
+        )}
+      </>
+    )}
+  </div>
+</Layout>
